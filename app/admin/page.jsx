@@ -124,6 +124,9 @@ export default function AdminPage() {
     color: "#fff",
     fontWeight: "bold",
     cursor: "pointer",
+    textDecoration: "none",
+    display: "inline-block",
+    textAlign: "center",
   };
 
   if (loading) {
@@ -181,6 +184,18 @@ export default function AdminPage() {
           {error}
         </div>
       )}
+
+      <section style={panelStyle}>
+        <h2>إدارة المتجر</h2>
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+          <a href="/admin/products" style={buttonStyle}>
+            إدارة المنتجات
+          </a>
+          <a href="/admin/settings" style={buttonStyle}>
+            إعدادات المتجر والدفع
+          </a>
+        </div>
+      </section>
 
       <section style={panelStyle}>
         <h2>حالة المتجر</h2>
