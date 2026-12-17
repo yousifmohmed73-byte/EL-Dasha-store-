@@ -4,8 +4,57 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // منع الوصول العام مؤقتاً حتى تجهيز
-    // نظام الطلبات ولوحة المالك الآمن.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == "I9cEfaZm5IXZgOlWEDtEVzVigLl2";
+    }
+
+    match /orders/{orderId} {
+
+      // المالك وحده يقرأ الطلبات
+      allow read: if isOwner();
+
+      // السماح بإنشاء طلب جديد بحالة انتظار فقط
+      allow create: if
+        request.resource.data.keys().hasAll([
+          "orderNumber",
+          "customerName",
+          "playerId",
+          "items",
+          "total",
+          "paymentProofUrl",
+          "status",
+          "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "orderNumber",
+          "customerName",
+          "playerId",
+          "items",
+          "total",
+          "paymentProofUrl",
+          "status",
+          "createdAt"
+        ])
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.playerId is string
+        && request.resource.data.playerId.size() > 0
+        && request.resource.data.orderNumber is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 20
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.paymentProofUrl is string
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time;
+
+      // تعديل وحذف الطلبات للمالك فقط
+      allow update, delete: if isOwner();
+    }
+
+    // منع الوصول لأي بيانات أخرى
     match /{document=**} {
       allow read, write: if false;
     }
