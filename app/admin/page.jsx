@@ -8,8 +8,16 @@ import {
   watchOwner,
 } from "../../lib/admin-auth";
 
+import {
+  watchOrders,
+  watchStoreSettings,
+  updateStoreStatus,
+} from "../../lib/admin-data";
+
 export default function AdminPage() {
   const [user, setUser] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [storeOpen, setStoreOpen] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(true);
@@ -24,6 +32,27 @@ export default function AdminPage() {
 
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const stopOrders = watchOrders(
+      user,
+      setOrders,
+      (err) => setError("تعذر تحميل الطلبات: " + err.message)
+    );
+
+    const stopSettings = watchStoreSettings(
+      user,
+      (settings) => setStoreOpen(settings.isOpen !== false),
+      (err) => setError("تعذر تحميل إعدادات المتجر: " + err.message)
+    );
+
+    return () => {
+      stopOrders();
+      stopSettings();
+    };
+  }, [user]);
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -44,9 +73,18 @@ export default function AdminPage() {
     }
   }
 
-  async function handleLogout() {
-    await ownerLogout();
-    setUser(null);
+  async function toggleStore() {
+    setBusy(true);
+    setError("");
+
+    try {
+      await updateStoreStatus(user, !storeOpen);
+      setStoreOpen(!storeOpen);
+    } catch (err) {
+      setError(err.message || "تعذر تغيير حالة المتجر");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const pageStyle = {
@@ -54,69 +92,52 @@ export default function AdminPage() {
     background: "#090613",
     color: "#fff",
     fontFamily: "Arial, sans-serif",
-    padding: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
+    padding: "22px",
   };
 
   const panelStyle = {
-    width: "100%",
-    maxWidth: "430px",
-    padding: "30px",
-    border: "1px solid #542b91",
-    borderRadius: "22px",
     background: "linear-gradient(145deg, #1b1030, #100b1d)",
-    boxShadow: "0 0 35px #8b35ff22",
+    border: "1px solid #542b91",
+    borderRadius: "18px",
+    padding: "20px",
+    marginBottom: "18px",
   };
 
   const inputStyle = {
     width: "100%",
     padding: "14px",
     marginTop: "8px",
-    marginBottom: "18px",
-    borderRadius: "12px",
+    marginBottom: "16px",
+    borderRadius: "10px",
     border: "1px solid #49316b",
     background: "#0c0816",
     color: "#fff",
-    fontSize: "15px",
-    outline: "none",
     boxSizing: "border-box",
+    fontSize: "15px",
   };
 
   const buttonStyle = {
-    width: "100%",
-    padding: "15px",
+    padding: "13px 18px",
     border: "none",
-    borderRadius: "12px",
+    borderRadius: "10px",
     background: "linear-gradient(90deg, #812cff, #bd55ff)",
     color: "#fff",
     fontWeight: "bold",
-    fontSize: "16px",
     cursor: "pointer",
   };
 
   if (loading) {
-    return (
-      <main style={pageStyle}>
-        <p>جاري التحقق من صلاحية الدخول...</p>
-      </main>
-    );
+    return <main style={pageStyle}>جاري التحقق...</main>;
   }
 
   if (!user) {
     return (
-      <main style={pageStyle} dir="rtl">
-        <section style={panelStyle}>
-          <div style={{ textAlign: "center", marginBottom: "28px" }}>
-            <div style={{ fontSize: "42px" }}>♛</div>
-            <h1 style={{ color: "#c58aff", margin: "10px 0" }}>
-              EL BASHA STORE
-            </h1>
-            <p style={{ color: "#b9a9ce" }}>
-              تسجيل دخول المالك
-            </p>
-          </div>
+      <main style={{ ...pageStyle, display: "grid", placeItems: "center" }} dir="rtl">
+        <section style={{ ...panelStyle, width: "100%", maxWidth: "420px" }}>
+          <h1 style={{ color: "#c58aff", textAlign: "center" }}>
+            ♛ EL BASHA STORE
+          </h1>
+          <h3 style={{ textAlign: "center" }}>دخول المالك</h3>
 
           <form onSubmit={handleLogin}>
             <label>البريد الإلكتروني</label>
@@ -125,9 +146,7 @@ export default function AdminPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="أدخل بريد المالك"
               required
-              autoComplete="username"
             />
 
             <label>كلمة المرور</label>
@@ -136,26 +155,13 @@ export default function AdminPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="أدخل كلمة المرور"
               required
-              autoComplete="current-password"
             />
 
-            {error && (
-              <p style={{ color: "#ff6b83", marginBottom: "16px" }}>
-                {error}
-              </p>
-            )}
+            {error && <p style={{ color: "#ff7189" }}>{error}</p>}
 
-            <button
-              type="submit"
-              disabled={busy}
-              style={{
-                ...buttonStyle,
-                opacity: busy ? 0.6 : 1,
-              }}
-            >
-              {busy ? "جاري تسجيل الدخول..." : "دخول لوحة التحكم"}
+            <button style={{ ...buttonStyle, width: "100%" }} disabled={busy}>
+              {busy ? "جاري الدخول..." : "دخول لوحة التحكم"}
             </button>
           </form>
         </section>
@@ -165,43 +171,75 @@ export default function AdminPage() {
 
   return (
     <main style={pageStyle} dir="rtl">
-      <section style={{ ...panelStyle, maxWidth: "650px" }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "48px" }}>♛</div>
-          <h1 style={{ color: "#c58aff" }}>
-            لوحة تحكم EL BASHA STORE
-          </h1>
-          <p style={{ color: "#b9a9ce" }}>
-            تم تسجيل الدخول بحساب المالك بنجاح
-          </p>
-        </div>
+      <header style={{ marginBottom: "25px" }}>
+        <h1 style={{ color: "#c58aff" }}>♛ EL BASHA STORE</h1>
+        <p style={{ color: "#b9a9ce" }}>لوحة تحكم المالك</p>
+      </header>
 
-        <div
-          style={{
-            marginTop: "25px",
-            padding: "20px",
-            borderRadius: "14px",
-            background: "#0c0816",
-            border: "1px solid #49316b",
-          }}
-        >
-          <p>حالة الدخول: مالك المتجر</p>
-          <p style={{ color: "#b9a9ce", wordBreak: "break-all" }}>
-            {user.email}
-          </p>
+      {error && (
+        <div style={{ ...panelStyle, color: "#ff7189" }}>
+          {error}
         </div>
+      )}
 
-        <p style={{ color: "#c58aff", marginTop: "25px" }}>
-          سيتم إضافة إدارة المنتجات والطلبات وإعدادات المتجر في الخطوات التالية.
+      <section style={panelStyle}>
+        <h2>حالة المتجر</h2>
+        <p style={{ color: storeOpen ? "#63e6a3" : "#ff7189" }}>
+          {storeOpen ? "المتجر مفتوح" : "المتجر مغلق"}
         </p>
-
         <button
-          onClick={handleLogout}
-          style={{ ...buttonStyle, marginTop: "20px" }}
+          style={buttonStyle}
+          onClick={toggleStore}
+          disabled={busy}
         >
-          تسجيل الخروج
+          {busy
+            ? "جاري التنفيذ..."
+            : storeOpen
+              ? "إغلاق المتجر"
+              : "فتح المتجر"}
         </button>
       </section>
+
+      <section style={panelStyle}>
+        <h2>الطلبات</h2>
+        <p style={{ color: "#c58aff" }}>
+          إجمالي الطلبات المعروضة: {orders.length}
+        </p>
+
+        {orders.length === 0 ? (
+          <p style={{ color: "#b9a9ce" }}>لا توجد طلبات حتى الآن.</p>
+        ) : (
+          <div style={{ display: "grid", gap: "14px" }}>
+            {orders.map((order) => (
+              <article
+                key={order.id}
+                style={{
+                  background: "#0c0816",
+                  border: "1px solid #49316b",
+                  borderRadius: "12px",
+                  padding: "15px",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                <h3 style={{ color: "#d3a5ff" }}>
+                  طلب رقم: {order.orderNumber || order.id}
+                </h3>
+                <p>الاسم: {order.customerName || "غير متوفر"}</p>
+                <p>الإجمالي: {order.total ?? "غير متوفر"} جنيه</p>
+                <p>الحالة: {order.status || "غير محدد"}</p>
+                <p>عدد المنتجات: {order.items?.length || 0}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <button
+        style={{ ...buttonStyle, background: "#38234f" }}
+        onClick={ownerLogout}
+      >
+        تسجيل الخروج
+      </button>
     </main>
   );
 }
