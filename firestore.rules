@@ -9,32 +9,24 @@ service cloud.firestore {
         && request.auth.uid == "I9cEfaZm5IXZgOlWEDtEVzVigLl2";
     }
 
-    // الطلبات
     match /orders/{orderId} {
-      // العميل يستطيع إنشاء طلب مبدئي فقط
       allow create: if
         request.resource.data.status == "pending"
         && request.resource.data.createdAt == request.time;
 
-      // قراءة الطلبات للمالك فقط
-      allow read: if isOwner();
-
-      // تعديل وحذف الطلبات للمالك فقط
-      allow update, delete: if isOwner();
+      allow read, update, delete: if isOwner();
     }
 
-    // إعدادات المتجر
     match /settings/{settingId} {
-      allow read, write: if isOwner();
+      allow read: if settingId == "store";
+      allow write: if isOwner();
     }
 
-    // المنتجات
     match /products/{productId} {
       allow read: if true;
       allow create, update, delete: if isOwner();
     }
 
-    // منع الوصول لأي بيانات أخرى
     match /{document=**} {
       allow read, write: if false;
     }
