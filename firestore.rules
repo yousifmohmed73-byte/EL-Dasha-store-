@@ -1,0 +1,13 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // منع الوصول العام مؤقتاً حتى تجهيز
+    // نظام الطلبات ولوحة المالك الآمن.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
